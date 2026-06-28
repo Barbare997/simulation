@@ -175,6 +175,16 @@ func _process(_delta: float) -> void:
 				print("[WheelServer] Changing scene to: ", scene_path)
 				get_tree().change_scene_to_file.call_deferred(scene_path)
 
+		elif msg_type == "npc_leader":
+			var cmd := str(d.get("command", "CRUISING")).to_upper()
+			var slow_speed := float(d.get("slow_speed", 0.2))
+			var slow_hold_s := float(d.get("slow_hold_s", 4.0))
+			var stop_hold_s := float(d.get("stop_hold_s", 2.0))
+			for node in get_tree().get_nodes_in_group("npc_leader"):
+				if node.has_method("set_convoy_command"):
+					node.set_convoy_command(cmd, slow_speed, slow_hold_s, stop_hold_s)
+			print("[WheelServer] NPC leader command: ", cmd)
+
 		elif msg_type == "get_state":
 			# Send current game state to Python
 			_send_state()
@@ -217,6 +227,8 @@ func _send_state() -> void:
 		if npc != null:
 			state["npc_x"] = npc.global_position.x
 			state["npc_z"] = npc.global_position.z
+			if npc.has_method("get_convoy_command"):
+				state["npc_leader_command"] = npc.get_convoy_command()
 
 	state["type"] = "state"
 

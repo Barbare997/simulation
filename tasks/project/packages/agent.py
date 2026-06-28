@@ -206,8 +206,8 @@ def load_config() -> Dict[str, Any]:
         "intersection_left_preamble_s": float(cfg.get("intersection_left_preamble_s", 0.55)),
         "intersection_right_preamble_s": float(cfg.get("intersection_right_preamble_s", 0.35)),
         "intersection_turn_straight_s": float(cfg.get("intersection_turn_straight_s", 1.2)),
-        "intersection_turn_left_s": float(cfg.get("intersection_turn_left_s", 1.8)),
-        "intersection_turn_right_s": float(cfg.get("intersection_turn_right_s", 1.8)),
+        "intersection_turn_left_s": float(cfg.get("intersection_turn_left_s", 1.25)),
+        "intersection_turn_right_s": float(cfg.get("intersection_turn_right_s", 1.20)),
         "intersection_turn_tail_straight_s": float(cfg.get("intersection_turn_tail_straight_s", 1.6)),
     }
 

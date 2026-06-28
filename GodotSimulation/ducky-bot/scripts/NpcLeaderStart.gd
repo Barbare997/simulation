@@ -17,6 +17,9 @@ extends PathFollow3D
 
 var _connected_for: float = -1.0
 var _exit_slow_left: float = 0.0
+var _manual_cmd: String = "CRUISING"
+var _manual_until: float = 0.0
+var _manual_slow_speed: float = 0.2
 
 @onready var _camera_streamer: Node = get_tree().current_scene.get_node_or_null("DuckieBot/CameraStreamer")
 
@@ -32,6 +35,30 @@ func reset_leader() -> void:
 	progress = 0.0
 	_connected_for = -1.0
 	_exit_slow_left = 0.0
+	_manual_cmd = "CRUISING"
+	_manual_until = 0.0
+
+func get_convoy_command() -> String:
+	return _manual_cmd
+
+func set_convoy_command(
+	cmd: String,
+	slow_speed: float = 0.2,
+	slow_hold_s: float = 4.0,
+	stop_hold_s: float = 2.0,
+) -> void:
+	var c := cmd.to_upper()
+	if c not in ["CRUISING", "SLOW", "STOPPED"]:
+		return
+	_manual_cmd = c
+	_manual_slow_speed = max(0.05, slow_speed)
+	if c == "SLOW":
+		_manual_until = max(0.5, slow_hold_s)
+	elif c == "STOPPED":
+		_manual_until = max(0.5, stop_hold_s)
+	else:
+		_manual_until = 0.0
+	print("[NPC] convoy command -> ", c)
 
 func _camera_up() -> bool:
 	if _camera_streamer == null:
@@ -66,8 +93,20 @@ func _process(delta: float) -> void:
 	_connected_for += delta
 	if _connected_for < start_grace_s:
 		return
+
+	if _manual_until > 0.0:
+		_manual_until -= delta
+		if _manual_until <= 0.0 and _manual_cmd != "CRUISING":
+			_manual_cmd = "CRUISING"
+			print("[NPC] convoy command auto -> CRUISING")
+
+	if _manual_cmd == "STOPPED":
+		return
+
 	var v := speed
-	if _bend_ahead() > corner_bend_rad:
+	if _manual_cmd == "SLOW":
+		v = _manual_slow_speed
+	elif _bend_ahead() > corner_bend_rad:
 		v = corner_speed
 		_exit_slow_left = corner_exit_slow_s
 	elif _exit_slow_left > 0.0:

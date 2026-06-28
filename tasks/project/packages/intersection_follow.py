@@ -287,13 +287,13 @@ def intersection_turn_schedule(direction, cfg):
     if direction == TURN_RIGHT:
         return {
             "preamble_s": max(0.0, float(cfg.get("intersection_right_preamble_s", 0.35))),
-            "arc_s": max(0.2, float(cfg.get("intersection_turn_right_s", 2.0))),
+            "arc_s": max(0.2, float(cfg.get("intersection_turn_right_s", 1.20))),
             "tail_s": max(0.0, float(cfg.get("intersection_turn_tail_straight_s", 0.0))),
         }
     if direction == TURN_LEFT:
         return {
             "preamble_s": max(0.0, float(cfg.get("intersection_left_preamble_s", 0.55))),
-            "arc_s": max(0.2, float(cfg.get("intersection_turn_left_s", 2.1))),
+            "arc_s": max(0.2, float(cfg.get("intersection_turn_left_s", 1.25))),
             "tail_s": max(0.0, float(cfg.get("intersection_turn_tail_straight_s", 0.0))),
         }
     return {

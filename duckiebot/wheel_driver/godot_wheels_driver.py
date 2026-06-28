@@ -41,6 +41,7 @@ class GameState:
     collision_duck: str = ""
     npc_x: Optional[float] = None
     npc_z: Optional[float] = None
+    npc_leader_command: str = "CRUISING"
 
 
 class GodotWheelTransport:
@@ -161,6 +162,7 @@ class GodotWheelTransport:
                     collision_duck=str(msg.get("collision_duck", "")),
                     npc_x=msg.get("npc_x"),
                     npc_z=msg.get("npc_z"),
+                    npc_leader_command=str(msg.get("npc_leader_command", "CRUISING")),
                 )
 
         except Exception as e:
@@ -199,6 +201,52 @@ class GodotWheelTransport:
             print("[GodotWheelTransport] Sent reset command")
         except Exception as e:
             print(f"[GodotWheelTransport] Reset send failed: {e}")
+            self.close()
+
+    def send_npc_leader_command(
+        self,
+        command: str,
+        *,
+        slow_speed: float = 0.2,
+        slow_hold_s: float = 4.0,
+        stop_hold_s: float = 2.0,
+    ) -> None:
+        if not self._ensure_connected():
+            return
+
+        msg = {
+            "type": "npc_leader",
+            "command": str(command).strip().upper(),
+            "slow_speed": float(slow_speed),
+            "slow_hold_s": float(slow_hold_s),
+            "stop_hold_s": float(stop_hold_s),
+        }
+        payload = json.dumps(msg).encode("utf-8")
+        header = struct.pack("!I", len(payload))
+
+        try:
+            assert self._sock is not None
+            self._sock.sendall(header + payload)
+            self.game_state.npc_leader_command = msg["command"]
+            print(f"[GodotWheelTransport] NPC leader command: {msg['command']}")
+        except Exception as e:
+            print(f"[GodotWheelTransport] NPC leader command failed: {e}")
+            self.close()
+
+    def request_state(self) -> None:
+        """Ask Godot for a state snapshot (NPC pose, convoy command, etc.)."""
+        if not self._ensure_connected():
+            return
+
+        msg = {"type": "get_state"}
+        payload = json.dumps(msg).encode("utf-8")
+        header = struct.pack("!I", len(payload))
+
+        try:
+            assert self._sock is not None
+            self._sock.sendall(header + payload)
+        except Exception as e:
+            print(f"[GodotWheelTransport] get_state failed: {e}")
             self.close()
 
     def send_remove_objects(self, name_filter: str) -> None:
@@ -297,6 +345,25 @@ class GodotWheelsDriver(WheelsDriverAbs):
 
     def reset_game(self) -> None:
         self.transport.send_reset()
+
+    def send_npc_leader_command(
+        self,
+        command: str,
+        *,
+        slow_speed: float = 0.2,
+        slow_hold_s: float = 4.0,
+        stop_hold_s: float = 2.0,
+    ) -> None:
+        self.transport.send_npc_leader_command(
+            command,
+            slow_speed=slow_speed,
+            slow_hold_s=slow_hold_s,
+            stop_hold_s=stop_hold_s,
+        )
+
+    def refresh_game_state(self) -> None:
+        self.transport.request_state()
+        self.transport._check_incoming()
 
     def remove_objects(self, name_filter: str) -> None:
         self.transport.send_remove_objects(name_filter)

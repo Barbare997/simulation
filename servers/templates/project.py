@@ -53,10 +53,14 @@ _CONTENT = f'''
             </div>
 
             <div class="card" id="convoySignCard" style="display:none">
-                <div class="card-header">Convoy Sign Control</div>
-                <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px">
+                <div class="card-header" id="convoySignTitle">Convoy Sign Control</div>
+                <p id="convoySignDescLeader" style="font-size:12px;color:var(--text-muted);margin:0 0 12px">
                     Replaces AprilTags for now. Slow and Sign Stop auto-resume to Normal after a few seconds.
                     Follower tracks the leader's rear dot grid when visible; otherwise lane follow at cruise speed.
+                </p>
+                <p id="convoySignDescFollower" style="display:none;font-size:12px;color:var(--text-muted);margin:0 0 12px">
+                    Godot sim only — drives the NPC leader ahead of you. Use Slow / Sign Stop to check whether
+                    the follower slows or stops via grid spacing. Auto-resumes to Normal after a few seconds.
                 </p>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                     <button type="button" id="btn-convoy-normal" onclick="convoyCommand('CRUISING')" class="button success" style="flex:1;min-width:90px">Normal</button>
@@ -143,7 +147,7 @@ _JS = HSV_EXTRA_JS + '''
 
     fetch('/running').then(r => r.json()).then(d => setRunningUI(d.running)).catch(() => {});
 
-    function highlightConvoyButtons(cmd) {
+    function highlightConvoyButtons(cmd, targetLabel) {
         const map = {
             CRUISING: 'btn-convoy-normal',
             SLOW: 'btn-convoy-slow',
@@ -156,15 +160,18 @@ _JS = HSV_EXTRA_JS + '''
         const active = document.getElementById(map[cmd] || map.CRUISING);
         if (active) active.classList.add('convoy-btn-active');
         const hint = document.getElementById('convoy-manual-hint');
-        if (hint) hint.textContent = 'Command: ' + cmd + ' (leader bot only)';
+        if (hint) {
+            hint.textContent = 'Command: ' + cmd + (targetLabel ? ' (' + targetLabel + ')' : '');
+        }
     }
 
     function convoyCommand(cmd) {
         postJSON('/convoy/manual', { command: cmd })
-            .then(() => {
+            .then(res => {
                 _manualCommand = cmd;
-                highlightConvoyButtons(cmd);
-                showStatus('config-status', 'Convoy: ' + cmd, 'success');
+                const target = res.target === 'npc_leader' ? 'NPC leader' : 'this bot';
+                highlightConvoyButtons(cmd, target);
+                showStatus('config-status', 'Convoy: ' + cmd + ' -> ' + target, 'success');
             })
             .catch(() => showStatus('config-status', 'Convoy command failed!', 'error'));
     }
@@ -183,14 +190,29 @@ _JS = HSV_EXTRA_JS + '''
 
     function updateRolePanels(data) {
         const role = (data.role || 'leader').toLowerCase();
+        const isFollowerSim = role === 'follower' && !!data.simulation;
         const leaderCard = document.getElementById('convoySignCard');
         const gridCard = document.getElementById('followerGridCard');
-        if (leaderCard) leaderCard.style.display = role === 'leader' ? 'block' : 'none';
+        const title = document.getElementById('convoySignTitle');
+        const descLeader = document.getElementById('convoySignDescLeader');
+        const descFollower = document.getElementById('convoySignDescFollower');
+        if (leaderCard) {
+            leaderCard.style.display = (role === 'leader' || isFollowerSim) ? 'block' : 'none';
+        }
         if (gridCard) gridCard.style.display = role === 'follower' ? 'block' : 'none';
+        if (title) {
+            title.textContent = isFollowerSim ? 'Simulated Leader Control' : 'Convoy Sign Control';
+        }
+        if (descLeader) descLeader.style.display = role === 'leader' ? 'block' : 'none';
+        if (descFollower) descFollower.style.display = isFollowerSim ? 'block' : 'none';
         if (role === 'leader') {
             const cmd = data.manual_command || _manualCommand || 'CRUISING';
             _manualCommand = cmd;
-            highlightConvoyButtons(cmd);
+            highlightConvoyButtons(cmd, 'this bot');
+        } else if (isFollowerSim) {
+            const cmd = data.npc_leader_command || _manualCommand || 'CRUISING';
+            _manualCommand = cmd;
+            highlightConvoyButtons(cmd, 'NPC leader');
         }
         if (role === 'follower') {
             renderGridStatus(data.grid);
@@ -242,6 +264,7 @@ _JS = HSV_EXTRA_JS + '''
                 }
                 if (data.role === 'follower') {
                     rows.push(['leader_visible', data.leader_visible ? 'yes' : 'no']);
+                    rows.push(['npc_leader', data.npc_leader_command || '-']);
                     rows.push(['follow_mode', data.follow_mode || '-']);
                     rows.push(['intersection', data.intersection_phase || '-']);
                     rows.push(['turn', data.intersection_turn || '-']);

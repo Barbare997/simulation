@@ -34,7 +34,7 @@ follower_min_speed: 0.0
 # --- Grid spacing (span_px = mean dot spacing; grows as leader gets closer) ---
 # Park at desired gap on the bot, read span_px from logs, set span_target_px to that value.
 # Lower span_target_px = stay farther back (smaller dots in frame).
-span_target_px: 7.0
+span_target_px: 12.5
 spacing_kp: 0.012
 spacing_kd: 0.022
 spacing_span_dot_alpha: 0.35
@@ -42,7 +42,7 @@ spacing_leader_alpha: 0.12
 spacing_leader_ff_gain: 0.012
 spacing_steady_span_px: 5.0
 spacing_steady_span_dot: 10.0
-span_too_close_px: 18.0
+span_too_close_px: 28.0
 span_too_close_speed: 0.06
 
 # Circle-grid detect rate for follower (Hz)
@@ -74,12 +74,12 @@ intersection_heading_sign: -1.0
 intersection_turn_speed: 0.40
 intersection_turn_inner_ratio: 0.38
 intersection_turn_outer_ratio: 0.72
-# Left/right: blind straight into the intersection, then timed arc (lower = less yaw).
+# Left/right: blind straight into the intersection, then timed arc (lower arc = shorter rotation).
 intersection_left_preamble_s: 0.55
 intersection_right_preamble_s: 0.35
 intersection_turn_straight_s: 1.4
-intersection_turn_left_s: 1.90
-intersection_turn_right_s: 1.80
+intersection_turn_left_s: 1.25
+intersection_turn_right_s: 1.20
 intersection_turn_tail_straight_s: 0.0
 
 
@@ -121,7 +121,7 @@ leader_blue_min_area: 600
 leader_blue_max_area: 90000
 leader_blue_span_scale: 0.55
 # Desired blue span_px at follow gap (higher = follow closer). Grid uses span_target_px above.
-leader_blue_span_target_px: 38
+leader_blue_span_target_px: 58
 leader_blue_safe_px: 14
 leader_blue_stop_px: 50
 intersection_blue_straight_center_px: 18

@@ -192,14 +192,27 @@ def get_running():
 @app.route('/convoy/manual', methods=['POST'])
 def convoy_manual():
     cfg = agent.load_config()
-    if str(cfg.get('role', 'leader')).lower() != 'leader':
-        return jsonify({'ok': False, 'error': 'Leader bot only'}), 403
+    role = str(cfg.get('role', 'leader')).lower()
     data = request.json or {}
     command = data.get('command') or data.get('mode')
     if not command:
         return jsonify({'ok': False, 'error': 'Missing command'}), 400
     try:
-        return jsonify(agent.set_manual_convoy_command(command))
+        if role == 'leader':
+            return jsonify(agent.set_manual_convoy_command(command))
+        if role == 'follower' and wheels is not None:
+            wheels.send_npc_leader_command(
+                command,
+                slow_speed=float(cfg.get('slow_speed', 0.2)),
+                slow_hold_s=float(cfg.get('slow_hold_s', 4.0)),
+                stop_hold_s=float(cfg.get('stop_hold_s', 2.0)),
+            )
+            return jsonify({
+                'ok': True,
+                'command': str(command).strip().upper(),
+                'target': 'npc_leader',
+            })
+        return jsonify({'ok': False, 'error': 'Leader bot only'}), 403
     except ValueError as e:
         return jsonify({'ok': False, 'error': str(e)}), 400
 
@@ -211,9 +224,12 @@ def status():
     payload['role'] = cfg.get('role', 'leader')
     payload.update(agent.get_runtime_status(cfg))
     payload['simulation'] = True
-    gs = wheels.game_state if wheels is not None else None
-    if gs is not None and gs.npc_x is not None:
-        payload['leader_pose'] = {'x': gs.npc_x, 'z': gs.npc_z}
+    if wheels is not None:
+        wheels.refresh_game_state()
+        gs = wheels.game_state
+        if gs.npc_x is not None:
+            payload['leader_pose'] = {'x': gs.npc_x, 'z': gs.npc_z}
+        payload['npc_leader_command'] = gs.npc_leader_command
     return jsonify(payload)
 
 
